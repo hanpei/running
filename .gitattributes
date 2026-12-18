@@ -1,0 +1,6 @@
+# Run once locally: git config merge.ours.driver true
+src/static/activities.json merge=ours
+assets/*.svg merge=ours
+run_page/data.db merge=ours
+/imported.json merge=ours
+GPX_OUT/** merge=ours

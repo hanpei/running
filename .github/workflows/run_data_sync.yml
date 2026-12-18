@@ -11,7 +11,7 @@ on:
     - cron: '0 0 * * *'
   push:
     branches:
-      - master
+      - main
     paths:
       - run_page/nike_sync.py
       - run_page/nike_to_strava_sync.py
@@ -36,8 +36,8 @@ concurrency:
 env:
   # please change to your own config.
   RUN_TYPE: ${{ vars.RUN_TYPE || 'pass' }} # support health_auto_export/ strava_web/strava/nike/garmin/coros/garmin_cn/garmin_sync_cn_global/keep/only_gpx/only_fit/nike_to_strava/strava_to_garmin/tcx_to_garmin/strava_to_garmin_cn/garmin_to_strava/garmin_to_strava_cn/oppo/intervals_icu/db_updater, Please change the 'pass' it to your own
-  ATHLETE: yihong0618
-  TITLE: Yihong0618 Running
+  ATHLETE: hanpei
+  TITLE: hanpei Running
   MIN_GRID_DISTANCE: 10 # change min distance here
   TITLE_GRID: Over 10km Runs # also here
 
@@ -49,9 +49,9 @@ env:
   USE_CLOUDFLARE_WARP: false # If you want to use Cloudflare WARP to bypass network restrictions, set it to `true`. Currently only Garmin needs this.
   SAVE_DATA_IN_GITHUB_CACHE: false # if you deploy in the vercel, check the README
   DATA_CACHE_PREFIX: 'track_data'
-  BUILD_GH_PAGES: true # If you do not need GitHub Page please set it to `false`
+  BUILD_GH_PAGES: false # If you do not need GitHub Page please set it to `false`
   SAVE_TO_PARQENT: false # If you want to save the data to the repo, set it to `true`
-  GENERATE_MONTH_OF_LIFE: true # If you want to generate the month of life, set it to `true`
+  GENERATE_MONTH_OF_LIFE: false # If you want to generate the month of life, set it to `true`
   BIRTHDAY_MONTH: 1989-03 # If you want to generate the month of life, set it to your birthday month, format is YYYY-MM
 
 jobs:
@@ -330,6 +330,24 @@ jobs:
         if: env.USE_CLOUDFLARE_WARP == 'true'
         run: |
           warp-cli --accept-tos disconnect
+
+      - name: Truncate imported GPX files
+        if: env.SAVE_DATA_IN_GITHUB_CACHE != 'true' && !inputs.hae_drive_preview
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = Path("imported.json")
+          if manifest.is_file():
+              names = json.loads(manifest.read_text(encoding="utf-8"))
+              if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+                  raise ValueError("Expected a list of filenames in imported.json")
+              imported = set(names)
+              for path in Path("GPX_OUT").glob("*.gpx"):
+                  if path.name in imported and not path.is_symlink() and path.is_file():
+                      path.write_bytes(b"")
+          PY
 
       - name: Push new runs
         if: env.SAVE_DATA_IN_GITHUB_CACHE != 'true' && !inputs.hae_drive_preview
