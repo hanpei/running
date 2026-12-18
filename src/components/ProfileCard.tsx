@@ -51,12 +51,10 @@ export const ProfileCard = memo(function ProfileCard({
       } catch {
         /* ignore */
       }
-    } else if (loc.includes('泰国')) {
-      countries.add('泰国');
-    } else if (loc.includes('日本')) {
-      countries.add('日本');
     } else {
-      countries.add('中国');
+      // Nominatim: country is the last comma segment; ';' separates aliases
+      const country = loc.split(',').pop()?.split(';')[0].trim();
+      if (country) countries.add(country);
     }
     // Province — use shared logic (China-only)
     const p = extractProvince(loc);
