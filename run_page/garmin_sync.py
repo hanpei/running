@@ -22,6 +22,7 @@ import garth
 import httpx
 from config import FOLDER_DICT, JSON_FILE, SQL_FILE
 from garmin_device_adaptor import process_garmin_data
+from generator.db import Activity
 from lxml import etree
 
 from utils import make_activities_file
@@ -327,6 +328,28 @@ def get_downloaded_ids(folder):
     return [i.split(".")[0] for i in os.listdir(folder) if not i.startswith(".")]
 
 
+def normalize_garmin_types(session):
+    # Normalize new GPX/FIT imports and older rows whose GPX files are now empty.
+    categories = {
+        "running": "Run",
+        "treadmill_running": "Run",
+        "trail_running": "TrailRun",
+        "hiking": "Hike",
+        "mountaineering": "Hike",
+        "cycling": "Ride",
+        "road_biking": "Ride",
+        "mountain_biking": "Ride",
+        "gravel_cycling": "Ride",
+    }
+    activities = session.query(Activity)
+    for raw, category in categories.items():
+        activities.filter_by(type=raw).update({Activity.type: category})
+    # FIT also encodes trail running as sport=running, sub_sport=trail.
+    activities.filter_by(type="Run", subtype="trail").update(
+        {Activity.type: "TrailRun"}
+    )
+
+
 def get_garmin_summary_infos(activity_summary, activity_id):
     garmin_summary_infos = {}
     try:
@@ -464,7 +487,13 @@ if __name__ == "__main__":
             JSON_FILE,
             file_suffix="gpx",
             activity_title_dict=id2title,
+            normalize_types=normalize_garmin_types,
         )
     make_activities_file(
-        SQL_FILE, folder, JSON_FILE, file_suffix=file_type, activity_title_dict=id2title
+        SQL_FILE,
+        folder,
+        JSON_FILE,
+        file_suffix=file_type,
+        activity_title_dict=id2title,
+        normalize_types=normalize_garmin_types,
     )

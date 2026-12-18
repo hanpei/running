@@ -9,7 +9,12 @@ import os
 import sys
 
 from config import FIT_FOLDER, GPX_FOLDER, JSON_FILE, SQL_FILE
-from garmin_sync import Garmin, download_new_activities, get_downloaded_ids
+from garmin_sync import (
+    Garmin,
+    download_new_activities,
+    get_downloaded_ids,
+    normalize_garmin_types,
+)
 
 from utils import make_activities_file
 
@@ -90,8 +95,18 @@ if __name__ == "__main__":
     # Step 2:
     # Generate track from fit/gpx file
     make_activities_file(
-        SQL_FILE, GPX_FOLDER, JSON_FILE, file_suffix="gpx", activity_title_dict=id2title
+        SQL_FILE,
+        GPX_FOLDER,
+        JSON_FILE,
+        file_suffix="gpx",
+        activity_title_dict=id2title,
+        normalize_types=normalize_garmin_types,
     )
     make_activities_file(
-        SQL_FILE, FIT_FOLDER, JSON_FILE, file_suffix="fit", activity_title_dict=id2title
+        SQL_FILE,
+        FIT_FOLDER,
+        JSON_FILE,
+        file_suffix="fit",
+        activity_title_dict=id2title,
+        normalize_types=normalize_garmin_types,
     )

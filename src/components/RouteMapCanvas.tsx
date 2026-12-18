@@ -5,6 +5,7 @@ import * as polyline from '@mapbox/polyline';
 import type { Activity } from '../types';
 import { hasRoute, routeForActivity } from '../core/routeFallback';
 import { MAPBOX_TOKEN } from '../config';
+import { sportColor } from '../utils/activityTypes';
 import { useLocale } from '../hooks/useLocale';
 import './RouteMap.css';
 
@@ -20,7 +21,7 @@ const routeCache = new WeakMap<
   Activity,
   {
     type: 'Feature';
-    properties: { type: string };
+    properties: { color: string };
     geometry: { type: 'LineString'; coordinates: number[][] };
   }[]
 >();
@@ -85,7 +86,7 @@ export function RouteMapCanvas({
         const features = [
           {
             type: 'Feature' as const,
-            properties: { type: activity.type },
+            properties: { color: sportColor(activity.type) },
             geometry: { type: 'LineString' as const, coordinates },
           },
         ];
@@ -133,15 +134,7 @@ export function RouteMapCanvas({
         source: 'routes',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': [
-            'match',
-            ['get', 'type'],
-            'Run',
-            '#f97316',
-            'Ride',
-            '#3b82f6',
-            '#4dd2ff',
-          ],
+          'line-color': ['get', 'color'],
         },
       });
     }

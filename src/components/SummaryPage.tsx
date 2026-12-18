@@ -9,6 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { Activity } from '../types';
+import { sports, toDisplayType } from '../utils/activityTypes';
 import { useLocale } from '../hooks/useLocale';
 import { formatPace } from '../hooks/useActivities';
 import {
@@ -200,8 +201,8 @@ export function SummaryPage({
   const [sport, setSport] = useState('all');
   const [year, setYear] = useState('all');
   const [limit, setLimit] = useState(12);
-  const sports = useMemo(
-    () => [...new Set(activities.map((a) => a.type))].sort(),
+  const sportOptions = useMemo(
+    () => [...new Set(activities.map((a) => toDisplayType(a.type)))].sort(),
     [activities]
   );
   const years = useMemo(
@@ -216,7 +217,7 @@ export function SummaryPage({
       groupSummary(
         activities.filter(
           (a) =>
-            (sport === 'all' || a.type === sport) &&
+            (sport === 'all' || toDisplayType(a.type) === sport) &&
             (year === 'all' || summaryKeyYear(a, period) === year)
         ),
         period
@@ -254,9 +255,9 @@ export function SummaryPage({
               }}
             >
               <option value="all">{zh ? '全部运动' : 'All sports'}</option>
-              {sports.map((s) => (
+              {sportOptions.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {sports[s][locale]}
                 </option>
               ))}
             </select>

@@ -9,9 +9,15 @@ import {
   parseMovingTime,
   formatPace,
 } from '../hooks/useActivities';
+import {
+  sportColor,
+  sports,
+  sportTypes,
+  toDisplayType,
+  type SportType,
+} from '../utils/activityTypes';
 import { useLocale } from '../hooks/useLocale';
 
-type SportType = 'Run';
 const trackPlaceholders = Array.from({ length: 40 }, (_, id) => ({
   id,
   delay: id * 20,
@@ -101,11 +107,8 @@ const TrackThumb = memo(function TrackThumb({
 });
 
 function getColor(a: Activity): string {
-  if (a.type === 'Run') {
-    const km = a.distance / 1000;
-    return km >= 20 ? '#ef4444' : '#f97316';
-  }
-  return '#4dd2ff';
+  if (a.type === 'Run' && a.distance >= 20000) return '#ef4444';
+  return sportColor(a.type);
 }
 
 export function TracksPage({
@@ -139,8 +142,10 @@ export function TracksPage({
     yearPage * MAX_YEARS + MAX_YEARS
   );
 
-  // Determine which sport types exist
-  const hasSport = (t: SportType) => activities.some((a) => a.type === t);
+  const presentSports = useMemo(
+    () => new Set(activities.map((a) => toDisplayType(a.type))),
+    [activities]
+  );
 
   // Filtered base (year + sport)
   const base = useMemo(
@@ -151,7 +156,8 @@ export function TracksPage({
           new Date(a.start_date_local).getFullYear() !== selectedYear
         )
           return false;
-        if (sportFilter !== null && a.type !== sportFilter) return false;
+        if (sportFilter !== null && toDisplayType(a.type) !== sportFilter)
+          return false;
         return true;
       }),
     [activities, selectedYear, sportFilter]
@@ -258,10 +264,6 @@ export function TracksPage({
     ? parseMovingTime(selectedActivity.moving_time)
     : 0;
   const selectedDurationLabel = `${Math.floor(selectedSeconds / 3600) ? Math.floor(selectedSeconds / 3600) + 'h ' : ''}${Math.floor((selectedSeconds % 3600) / 60)}m`;
-
-  const allSportTabs: { label: string; value: SportType; color: string }[] = [
-    { label: locale === 'zh' ? '跑步' : 'Run', value: 'Run', color: '#f97316' },
-  ];
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-6">
@@ -526,7 +528,7 @@ export function TracksPage({
                 </button>
               )}
               {/* Sport filter — right side */}
-              <div className="ml-auto flex items-center gap-1.5">
+              <div className="ml-auto flex flex-wrap items-center gap-1.5">
                 <button
                   aria-pressed={sportFilter === null}
                   onClick={() => {
@@ -540,9 +542,9 @@ export function TracksPage({
                 >
                   {locale === 'zh' ? '全部' : 'All'}
                 </button>
-                {allSportTabs
-                  .filter((t) => hasSport(t.value))
-                  .map(({ label, value, color }) => (
+                {sportTypes
+                  .filter((type) => presentSports.has(type))
+                  .map((value) => (
                     <button
                       key={value}
                       aria-pressed={sportFilter === value}
@@ -555,10 +557,12 @@ export function TracksPage({
                       }}
                       className={`rounded-full border px-3 py-1 text-xs font-medium ${sportFilter === value ? 'border-transparent text-white' : 'border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
                       style={
-                        sportFilter === value ? { backgroundColor: color } : {}
+                        sportFilter === value
+                          ? { backgroundColor: sportColor(value) }
+                          : {}
                       }
                     >
-                      {label}
+                      {sports[value][locale]}
                     </button>
                   ))}
                 <span className="mx-1 h-3 w-px bg-[var(--color-border)]" />
@@ -693,8 +697,24 @@ export function TracksPage({
                     </span>
                   </>
                 ) : null}
-                {null}
-                {null}
+                {sportTypes
+                  .filter(
+                    (type) =>
+                      type !== 'Run' &&
+                      clusteredTracks.some(
+                        ({ representative }) =>
+                          toDisplayType(representative.type) === type
+                      )
+                  )
+                  .map((type) => (
+                    <span key={type} className="flex items-center gap-1.5">
+                      <span
+                        className="inline-block h-0.5 w-3 rounded"
+                        style={{ backgroundColor: sportColor(type) }}
+                      />
+                      {sports[type][locale]}
+                    </span>
+                  ))}
                 <div className="ml-auto flex items-center gap-1">
                   <span>
                     {clusteredTracks.length}{' '}

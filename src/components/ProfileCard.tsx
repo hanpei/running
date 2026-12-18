@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { Activity, SportFilter } from '../types';
+import { sports, toDisplayType } from '../utils/activityTypes';
 import { useLocale } from '../hooks/useLocale';
 import {
   formatDistance,
@@ -227,8 +228,8 @@ export const ProfileCard = memo(function ProfileCard({
             {locale === 'zh' ? '最近活动' : 'Latest Activity'}
           </p>
           <p className="text-sm font-medium">
-            {latest.type === 'Run' ? '🏃 ' : '🚴 '}
-            {latest.name || (latest.type === 'Run' ? 'Run' : 'Ride')}
+            {sports[toDisplayType(latest.type)].icon}{' '}
+            {latest.name || sports[toDisplayType(latest.type)][locale]}
             <span className="font-normal text-[var(--color-muted)]">
               {' '}
               · {formatDistance(latest.distance)} km ·{' '}

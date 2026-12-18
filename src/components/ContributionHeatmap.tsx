@@ -7,6 +7,12 @@ import {
   parseMovingTime,
   formatPace,
 } from '../hooks/useActivities';
+import {
+  sports,
+  sportTypes,
+  toDisplayType,
+  type SportType,
+} from '../utils/activityTypes';
 import { useLocale } from '../hooks/useLocale';
 
 const MAX_VISIBLE_YEARS = 10;
@@ -21,30 +27,15 @@ interface HeatmapProps {
   onSelectActivity?: (a: Activity | null) => void;
 }
 
-// Map any activity type to the 4 display categories
-function toDisplayType(type: string): 'Run' | 'Ride' | 'Hike' | 'Training' {
-  if (type === 'Run') return 'Run';
-  if (type === 'Ride') return 'Ride';
-  if (type === 'Hike') return 'Hike';
-  return 'Training';
-}
-
-const TYPE_PALETTES: Record<string, string[]> = {
-  Run: ['#fed7aa', '#fb923c', '#f97316', '#ea580c'],
-  Ride: ['#bfdbfe', '#60a5fa', '#3b82f6', '#2563eb'],
-  Hike: ['#bbf7d0', '#4ade80', '#22c55e', '#16a34a'],
-  Training: ['#fce7f3', '#f9a8d4', '#ec4899', '#db2777'],
-};
-
 // Color for single-filter modes (intensity by global max)
 function getColor(distance: number, max: number, filter: SportFilter): string {
   if (distance === 0) return 'var(--color-border)';
   const level = Math.ceil(Math.min(distance / max, 1) * 4);
   const colors: Record<string, string[]> = {
     all: ['#eef2bd', '#dce68a', '#b7c64b', '#879629'],
-    Run: TYPE_PALETTES.Run,
-    Ride: TYPE_PALETTES.Ride,
-    Hike: TYPE_PALETTES.Hike,
+    Run: sports.Run.palette,
+    Ride: sports.Ride.palette,
+    Hike: sports.Hike.palette,
     Gym: ['#cffafe', '#67e8f9', '#0891b2', '#155e75'],
   };
   const palette = colors[filter] ?? colors.all;
@@ -52,19 +43,15 @@ function getColor(distance: number, max: number, filter: SportFilter): string {
 }
 
 // Color for "all" mode: ratio is per-type (dayDist / typeMax)
-function getColorAll(typeRatio: number, displayType: string): string {
+function getColorAll(typeRatio: number, displayType: SportType): string {
   if (typeRatio === 0) return 'var(--color-border)';
   const level = Math.ceil(Math.min(typeRatio, 1) * 4);
-  const palette = TYPE_PALETTES[displayType] ?? TYPE_PALETTES.Training;
+  const palette = sports[displayType].palette;
   return palette[level - 1] ?? palette[0];
 }
 
 function typeLabel(type: string, locale: string): string {
   const map: Record<string, { zh: string; en: string }> = {
-    Run: { zh: '跑步', en: 'Run' },
-    Ride: { zh: '骑行', en: 'Ride' },
-    Hike: { zh: '徒步', en: 'Hike' },
-    Training: { zh: '训练', en: 'Training' },
     WeightTraining: { zh: '力量训练', en: 'Weight Training' },
     Workout: { zh: '综合训练', en: 'Workout' },
     StairStepper: { zh: '楼梯机', en: 'Stair Stepper' },
@@ -74,9 +61,7 @@ function typeLabel(type: string, locale: string): string {
 }
 
 // Dominant display type for a day (by distance; Training is fallback)
-function dominantDisplayType(
-  acts: Activity[]
-): 'Run' | 'Ride' | 'Hike' | 'Training' {
+function dominantDisplayType(acts: Activity[]): SportType {
   if (acts.length === 0) return 'Training';
   const sorted = [...acts].sort((a, b) => b.distance - a.distance);
   return toDisplayType(sorted[0].type);
@@ -125,8 +110,9 @@ function buildYearGrid(
 
   // Per-type max (for "all" mode per-type intensity)
   // Training uses time (seconds), others use distance
-  const typeMaxMap: Record<string, number> = {
+  const typeMaxMap: Record<SportType, number> = {
     Run: 1,
+    TrailRun: 1,
     Ride: 1,
     Hike: 1,
     Training: 1,
@@ -151,7 +137,7 @@ function buildYearGrid(
     distance: number;
     timeSecs: number;
     activities: Activity[];
-    domType: string;
+    domType: SportType;
     typeRatio: number;
   }[][] = [];
   const monthPositions: { label: string; weekIdx: number }[] = [];
@@ -270,7 +256,7 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
         )
         .map((a) => toDisplayType(a.type))
     );
-    return (['Run', 'Training'] as const).filter((t) => types.has(t));
+    return sportTypes.filter((t) => types.has(t));
   }, [activities, selectedYear, isAll]);
 
   // Gym: monthly session breakdown
@@ -683,7 +669,7 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
               className="flex items-center gap-1.5 text-[11px] text-[var(--color-muted)]"
             >
               <span className="flex gap-[2px]">
-                {TYPE_PALETTES[tp].map((c) => (
+                {sports[tp].palette.map((c) => (
                   <span
                     key={c}
                     className="inline-block h-2.5 w-2.5 rounded-sm"
@@ -691,7 +677,7 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
                   />
                 ))}
               </span>
-              {typeLabel(tp, locale)}
+              {sports[tp][locale]}
             </span>
           ))
         ) : (
