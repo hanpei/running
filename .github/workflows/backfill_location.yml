@@ -55,7 +55,7 @@ jobs:
         working-directory: run_page
         # Match the route privacy settings in run_data_sync.yml.
         env:
-          IGNORE_START_END_RANGE: 10
+          IGNORE_START_END_RANGE: 200
           IGNORE_POLYLINE: 'ktjrFoemeU~IorGq}DeB'
           IGNORE_RANGE: 10
         run: |
