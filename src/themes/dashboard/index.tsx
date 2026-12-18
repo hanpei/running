@@ -12,7 +12,7 @@ import type { Activity } from '@/types';
 import {
   useFilteredActivities,
   getAvailableYears,
-  extractProvince,
+  extractArea,
   getActivityData,
 } from '@/hooks/useActivities';
 import { useTheme } from '@/hooks/useTheme';
@@ -92,7 +92,7 @@ function Dashboard() {
   const provinceFiltered = useMemo(() => {
     if (!selectedProvince) return filtered;
     return filtered.filter(
-      (a) => extractProvince(a.location_country) === selectedProvince
+      (a) => extractArea(a.location_country) === selectedProvince
     );
   }, [filtered, selectedProvince]);
 

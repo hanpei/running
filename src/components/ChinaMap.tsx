@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Activity, SportFilter } from '../types';
 import { useLocale } from '../hooks/useLocale';
-import { extractProvince } from '../hooks/useActivities';
+import { extractArea, extractProvince } from '../hooks/useActivities';
 
 interface ChinaMapProps {
   activities: Activity[];
@@ -19,41 +19,66 @@ type GeoFeature = {
   };
 };
 
-// Simple equirectangular projection bounded to China
-const BOUNDS = { minLng: 73, maxLng: 136, minLat: 15, maxLat: 54 };
+type Bounds = {
+  minLng: number;
+  maxLng: number;
+  minLat: number;
+  maxLat: number;
+};
 
+// The map follows the country of the most recent located activity.
+const MAPS = {
+  cn: {
+    load: () => import('../assets/china-provinces.json'),
+    bounds: { minLng: 73, maxLng: 136, minLat: 15, maxLat: 54 },
+    unit: { zh: '省份', en: 'provinces' },
+  },
+  sg: {
+    load: () => import('../assets/singapore-regions.json'),
+    bounds: { minLng: 103.59, maxLng: 104.11, minLat: 1.13, maxLat: 1.51 },
+    unit: { zh: '大区', en: 'regions' },
+  },
+};
+
+// Simple equirectangular projection
 function project(
   lng: number,
   lat: number,
   w: number,
-  h: number
+  h: number,
+  b: Bounds
 ): [number, number] {
-  const x = ((lng - BOUNDS.minLng) / (BOUNDS.maxLng - BOUNDS.minLng)) * w;
-  const y = h - ((lat - BOUNDS.minLat) / (BOUNDS.maxLat - BOUNDS.minLat)) * h;
+  const x = ((lng - b.minLng) / (b.maxLng - b.minLng)) * w;
+  const y = h - ((lat - b.minLat) / (b.maxLat - b.minLat)) * h;
   return [x, y];
 }
 
-function ringToPath(ring: number[][], w: number, h: number): string {
+function ringToPath(ring: number[][], w: number, h: number, b: Bounds): string {
   return (
     ring
       .map(([lng, lat], i) => {
-        const [x, y] = project(lng, lat, w, h);
+        const [x, y] = project(lng, lat, w, h, b);
         return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
       })
       .join(' ') + ' Z'
   );
 }
 
-function featureToPath(feature: GeoFeature, w: number, h: number): string {
+function featureToPath(
+  feature: GeoFeature,
+  w: number,
+  h: number,
+  b: Bounds
+): string {
   const { type, coordinates } = feature.geometry;
   if (type === 'Polygon') {
     return (coordinates as unknown as number[][][])
-      .map((r) => ringToPath(r, w, h))
+      .map((r) => ringToPath(r, w, h, b))
       .join(' ');
   }
   // MultiPolygon
   return (coordinates as unknown as number[][][][])
-    .flatMap((poly) => poly.map((r) => ringToPath(r, w, h)))
+    .flatMap((poly) => poly.map((r) => ringToPath(r, w, h, b)))
     .join(' ');
 }
 
@@ -65,40 +90,73 @@ export const ChinaMap = memo(function ChinaMap({
 }: ChinaMapProps) {
   const { locale } = useLocale();
   const [hoveredProvince, setHoveredProvince] = useState<string | null>(null);
-  const [features, setFeatures] = useState<GeoFeature[]>([]);
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    features: GeoFeature[];
+  } | null>(null);
 
   const SVG_W = 260;
   const SVG_H = 190;
 
+  const mapKey = useMemo(() => {
+    let latest: Activity | null = null;
+    for (const a of activities) {
+      if (
+        extractArea(a.location_country) &&
+        (!latest || a.start_date_local > latest.start_date_local)
+      )
+        latest = a;
+    }
+    return latest && !extractProvince(latest.location_country) ? 'sg' : 'cn';
+  }, [activities]);
+  const geo = MAPS[mapKey];
+  const features = useMemo(
+    () => (loaded?.key === mapKey ? loaded.features : []),
+    [loaded, mapKey]
+  );
+
   // Lazy-load GeoJSON to keep initial bundle small
   useEffect(() => {
-    import('../assets/china-provinces.json').then((mod) => {
+    let cancelled = false;
+    MAPS[mapKey].load().then((mod) => {
+      if (cancelled) return;
       const raw = (mod.default as { features: GeoFeature[] }).features;
       // Exclude non-province geometry (e.g. nine-dash line 100000_JD with empty name)
-      setFeatures(raw.filter((f) => Boolean(f.properties.name)));
+      setLoaded({
+        key: mapKey,
+        features: raw.filter((f) => Boolean(f.properties.name)),
+      });
     });
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [mapKey]);
 
   const paths = useMemo(
     () =>
       features.map((feature) => ({
         ...feature.properties,
-        path: featureToPath(feature, SVG_W, SVG_H),
+        path: featureToPath(feature, SVG_W, SVG_H, geo.bounds),
       })),
-    [features]
+    [features, geo]
   );
 
-  // Build province → activity count map
+  // Build area → activity count map
   const provinceCount = useMemo(() => {
     const map = new Map<string, number>();
     for (const a of activities) {
-      const p = extractProvince(a.location_country);
+      const p = extractArea(a.location_country);
       if (p) map.set(p, (map.get(p) ?? 0) + 1);
     }
     return map;
   }, [activities]);
 
-  const visitedCount = provinceCount.size;
+  // Drop a selection that is not on the map currently shown
+  useEffect(() => {
+    if (selectedProvince && !provinceCount.has(selectedProvince))
+      onSelectProvince?.(null);
+  }, [selectedProvince, provinceCount, onSelectProvince]);
+
   const displayProvince = hoveredProvince ?? selectedProvince;
   const displayCount = displayProvince
     ? (provinceCount.get(displayProvince) ?? 0)
@@ -146,11 +204,10 @@ export const ChinaMap = memo(function ChinaMap({
           ) : (
             <>
               <span className="font-mono font-bold text-[var(--color-accent)]">
-                {visitedCount}
+                {paths.filter((f) => provinceCount.has(f.name)).length}
               </span>
               <span>
-                / {features.length || 34}{' '}
-                {locale === 'zh' ? '省份' : 'provinces'}
+                / {features.length || '–'} {geo.unit[locale]}
               </span>
             </>
           )}

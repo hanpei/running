@@ -98,6 +98,19 @@ export function extractProvince(loc: string | null): string | null {
   return null;
 }
 
+// Footprint-map area: Chinese province, or Singapore region
+// (Nominatim strings such as "..., Central Region, 新加坡, 179434, 新加坡").
+export function extractArea(loc: string | null): string | null {
+  const province = extractProvince(loc);
+  if (province || !loc?.endsWith('新加坡')) return province;
+  return (
+    loc
+      .split(',')
+      .map((s) => s.trim())
+      .find((s) => s.endsWith(' Region')) ?? null
+  );
+}
+
 export function useFilteredActivities(
   activities: Activity[],
   filter: SportFilter,
